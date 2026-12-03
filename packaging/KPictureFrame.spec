@@ -3,7 +3,7 @@
 %endif
 
 Name:           kpictureframe
-Version:        2.1.0
+Version:        2.6.1
 Release:        1%{?dist}
 Summary:        KDE Plasma 6 picture frame for your desktop
 
@@ -15,7 +15,6 @@ BuildRequires:  cmake
 BuildRequires:  gcc-c++
 BuildRequires:  gettext
 BuildRequires:  qt6-base-devel
-BuildRequires:  qt6-declarative-devel
 BuildRequires:  kf6-extra-cmake-modules
 BuildRequires:  kf6-ki18n-devel
 
@@ -83,6 +82,9 @@ fi
 %{_datadir}/locale/*/LC_MESSAGES/plasma_applet_de.agundur.kpictureframe.mo
 
 %changelog
+* Thu Dec 03 2026 Alec <info@agundur.de> - 2.6.1
+- Remove unused Qt Declarative build dependency.
+
 * Sun Jul 12 2026 Alec <info@agundur.de> - 2.1.0
 - Added folder slideshow mode (drag & drop a folder or pick one in settings)
 - Added ambient glow effect (blurred halo behind the picture, toggleable)
