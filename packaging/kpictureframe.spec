@@ -9,12 +9,15 @@ Summary:        KDE Plasma 6 picture frame for your desktop
 
 License:        GPL-3.0-or-later
 URL:            https://github.com/Agundur-KDE/KPictureFrame
-
+Source0:        _service
+BuildArch:      noarch
 
 BuildRequires:  cmake
 BuildRequires:  gcc-c++
 BuildRequires:  gettext
 BuildRequires:  qt6-base-devel
+BuildRequires:  qt6-declarative-tools
+BuildRequires:  python3
 BuildRequires:  kf6-extra-cmake-modules
 BuildRequires:  kf6-ki18n-devel
 
@@ -27,11 +30,8 @@ KPictureFrame is a KDE Plasma 6 widget that displays a user-defined image
 with drag & drop support. Supports a folder slideshow mode and an ambient
 glow effect, and is translated into German, Spanish and French.
 
-Source0: _service
-
 %prep
-
-rm -rf ./*
+%setup -q -c -T
 
 shopt -s nullglob
 picked=""
@@ -63,9 +63,12 @@ fi
 
 %install
 %cmake_install
+%find_lang plasma_applet_de.agundur.kpictureframe
 
+%check
+python3 tools/check_package.py qmlformat6
 
-%files
+%files -f plasma_applet_de.agundur.kpictureframe.lang
 %license LICENSE
 %doc README.md
 %dir %{_datadir}/plasma/plasmoids/de.agundur.kpictureframe
@@ -79,7 +82,6 @@ fi
 %{_datadir}/plasma/plasmoids/de.agundur.kpictureframe/contents/ui/cat.webp
 %{_datadir}/plasma/plasmoids/de.agundur.kpictureframe/contents/config/main.xml
 %{_datadir}/plasma/plasmoids/de.agundur.kpictureframe/contents/config/config.qml
-%{_datadir}/locale/*/LC_MESSAGES/plasma_applet_de.agundur.kpictureframe.mo
 
 %changelog
 * Thu Dec 03 2026 Alec <info@agundur.de> - 2.6.1
