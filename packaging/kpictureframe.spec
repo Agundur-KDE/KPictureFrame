@@ -3,7 +3,7 @@
 %endif
 
 Name:           kpictureframe
-Version:        2.6.1
+Version:        2.6.2
 Release:        1%{?dist}
 Summary:        KDE Plasma 6 picture frame for your desktop
 
@@ -84,6 +84,11 @@ python3 tools/check_package.py qmlformat6
 %{_datadir}/plasma/plasmoids/de.agundur.kpictureframe/contents/config/config.qml
 
 %changelog
+* Fri Dec 25 2026 Alec <info@agundur.de> - 2.6.2
+- Package the pure-QML applet as an architecture-independent noarch RPM.
+- Match the SPEC filename to the RPM name and move the source declaration.
+- Tag translation files and validate package metadata, configuration and QML syntax.
+
 * Thu Dec 03 2026 Alec <info@agundur.de> - 2.6.1
 - Remove unused Qt Declarative build dependency.
 

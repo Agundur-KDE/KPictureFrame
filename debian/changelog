@@ -1,3 +1,10 @@
+kpictureframe (2.6.2-1) unstable; urgency=medium
+
+  * Package KPictureFrame as architecture-independent.
+  * Validate applet metadata, configuration, the default image and QML syntax.
+
+ -- Agundur <info@agundur.de>  Fri, 25 Dec 2026 14:13:55 +0100
+
 kpictureframe (2.6.1-1) unstable; urgency=medium
 
   * Packaging maintenance release for openSUSE Slowroll.
