@@ -5,6 +5,11 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag, for example v2.6.2
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -21,11 +26,19 @@ jobs:
 
       - name: Determine version from tag
         id: ver
+        env:
+          REQUESTED_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
+          TAG="${REQUESTED_TAG:-${GITHUB_REF_NAME}}"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo 'Expected an existing version tag; refusing to submit a branch as a release.' >&2
+            exit 1
+          fi
+          COMMIT="$(git rev-parse --verify "refs/tags/${TAG}^{commit}")"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "commit=${COMMIT}" >> "$GITHUB_OUTPUT"
 
       - name: Install osc
         run: |
@@ -58,13 +71,21 @@ jobs:
         # The spec/_service in obs-pkg/ are separate copies OBS keeps — they
         # do not auto-update just because packaging/ changed in git. Copy the
         # spec wholesale, and rewrite _service to pin the obs_scm git service
-        # to this exact tag (previously a tar_scm/HEAD service with a
-        # hand-bumped "version" param — obs_scm avoids that second manual
-        # sync point entirely, same pattern as KClaude).
+        # to this exact tag, same pattern as KFritz/KClaude.
         run: |
           set -euo pipefail
-          cp packaging/KPictureFrame.spec obs-pkg/KPictureFrame.spec
+          git show "${{ steps.ver.outputs.commit }}:packaging/kpictureframe.spec" > obs-pkg/kpictureframe.spec.new
           cd obs-pkg
+          # Migrate the old uppercase filename in OBS without leaving two specs.
+          if [[ -f KPictureFrame.spec ]]; then
+            osc rm KPictureFrame.spec
+          fi
+          if [[ ! -f kpictureframe.spec ]]; then
+            mv kpictureframe.spec.new kpictureframe.spec
+            osc add kpictureframe.spec
+          else
+            mv kpictureframe.spec.new kpictureframe.spec
+          fi
           cat > _service <<SERVICE
           <services>
             <service name="obs_scm">
@@ -74,7 +95,7 @@ jobs:
             </service>
           </services>
           SERVICE
-          sed -i "s/^Version:.*/Version:        ${{ steps.ver.outputs.version }}/" KPictureFrame.spec
+          sed -i "s/^Version:.*/Version:        ${{ steps.ver.outputs.version }}/" kpictureframe.spec
           cat _service
 
       - name: Commit to OBS
@@ -98,30 +119,20 @@ jobs:
         # does not trigger OBS to re-run the obs_scm service on its own.
         run: osc api -X POST "/source/home:Agundur/KPictureFrame?cmd=runservice"
 
-      - name: Wait for Tumbleweed RPM builds
+      - name: Verify OBS release gate regressions
+        run: python3 -m unittest discover -s tools -p 'test_wait_obs_release.py' -v
+
+      - name: Wait for exact KPictureFrame source and package build
+        # All runtime files are architecture independent; fetch only one
+        # Tumbleweed noarch RPM once its source revision and build are verified.
         run: |
           set -euo pipefail
-          cd obs-pkg
-          # The release uploads only Tumbleweed RPMs.
-          # osc marks stale results with an asterisk while OBS schedules the new revision.
-          pending='broken|blocked|scheduled|building|dispatching|signing|\*[[:space:]]*$'
-          for i in $(seq 1 60); do
-            out="$(osc results --repo openSUSE_Tumbleweed)"
-            echo "$out"
-            if ! grep -qE "$pending" <<<"$out"; then
-              break
-            fi
-            sleep 20
-          done
-          echo "$out"
-          if grep -qE "$pending" <<<"$out"; then
-            echo "Timed out waiting for current OBS build results" >&2
-            exit 1
-          fi
-          if grep -qE "failed|unresolvable" <<<"$out"; then
-            echo "OBS build did not succeed, see log above" >&2
-            exit 1
-          fi
+          python3 tools/wait_obs_release.py \
+            --package KPictureFrame \
+            --arches x86_64 \
+            --tag "${{ steps.ver.outputs.tag }}" \
+            --commit "${{ steps.ver.outputs.commit }}" \
+            --timeout 1200
 
       - name: Download RPMs
         run: |
@@ -129,8 +140,10 @@ jobs:
           cd obs-pkg
           mkdir -p ../rpms
           osc getbinaries openSUSE_Tumbleweed x86_64 -d ../rpms
-          osc getbinaries openSUSE_Tumbleweed i586 -d ../rpms
           rm -f ../rpms/*.src.rpm ../rpms/_buildenv ../rpms/_statistics ../rpms/rpmlint.log
+          shopt -s nullglob
+          packages=(../rpms/kpictureframe-${{ steps.ver.outputs.version }}-*.noarch.rpm)
+          (( ${#packages[@]} == 1 ))
           ls -la ../rpms
 
       - name: Create or update GitHub Release with RPMs
@@ -140,5 +153,5 @@ jobs:
           set -euo pipefail
           TAG="${{ steps.ver.outputs.tag }}"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$TAG" --generate-notes
           gh release upload "$TAG" rpms/*.rpm --repo "$GITHUB_REPOSITORY" --clobber
